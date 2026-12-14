@@ -1,0 +1,1296 @@
+/*
+ * cursor极简 — 叠在官方默认主题之上的布局主题
+ *
+ * 亮色：daylight → 本文件；暗色：midnight → 本文件
+ * 配色 / 字体 / 组件变量一律复用下层官方主题，本文件只改分区布局。
+ *
+ * 分区模型：
+ *   ┌──────────────── 1 顶栏 ────────────────┐
+ *   ├──────────┬───────────────┬─────────────┤
+ *   │ 2 左侧栏 │  3 中间编辑区  │  4 右侧栏   │
+ *   └──────────┴───────────────┴─────────────┘
+ *
+ * 开发：改完后 Network 勾 Disable cache，控制台 location.reload()
+ * 左/右 dock 横条在对应侧栏底部（.layout__dockl / .layout__dockr 内），依赖配套插件
+ */
+
+/* 让思源读取原生窗口按钮高度时拿到像素值，包括 DPI 分档里的 calc()。 */
+@property --starter-topbar-height {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 55px;
+}
+
+:root {
+    /*
+     * 标题栏目标：截图约 55 设备像素。
+     * CSS 像素 = 55 / devicePixelRatio；用 resolution / -webkit-device-pixel-ratio 分档。
+     */
+    --starter-topbar-height: 55px;
+    /*
+     * 正文左右留白下限：左侧 100、右侧 20 设备像素（150% 下量到这个数）。
+     * CSS 像素 = 目标 / devicePixelRatio，与顶栏同一套分档。
+     */
+    --starter-editor-margin-left: 100px;
+    --starter-editor-margin-right: 20px;
+    /* 1 物理像素。CSS 的 1px 在 150% 下是 1.5 个设备像素，线会变粗。 */
+    --starter-device-px: 1px;
+
+    /* 取消圆角卡片托盘：间隙归零；底色跟面板；关掉左上角高光 */
+    --b3-layout-space: 0px;
+    --b3-layout-space-margin: 0px;
+    --b3-body-background: var(--b3-theme-background);
+    --b3-body-background-hl-opacity: 0;
+}
+
+/* 常见系统缩放：100% / 125% / 150% / 175% / 200% / 250% / 300% */
+@media (-webkit-min-device-pixel-ratio: 1.25), (min-resolution: 1.25dppx) {
+    :root {
+        --starter-topbar-height: calc(55px / 1.25);
+        --starter-editor-margin-left: calc(100px / 1.25);
+        --starter-editor-margin-right: calc(20px / 1.25);
+        --starter-device-px: calc(1px / 1.25);
+    }
+}
+
+@media (-webkit-min-device-pixel-ratio: 1.5), (min-resolution: 1.5dppx) {
+    :root {
+        --starter-topbar-height: calc(55px / 1.5);
+        --starter-editor-margin-left: calc(100px / 1.5);
+        --starter-editor-margin-right: calc(20px / 1.5);
+        --starter-device-px: calc(1px / 1.5);
+    }
+}
+
+@media (-webkit-min-device-pixel-ratio: 1.75), (min-resolution: 1.75dppx) {
+    :root {
+        --starter-topbar-height: calc(55px / 1.75);
+        --starter-editor-margin-left: calc(100px / 1.75);
+        --starter-editor-margin-right: calc(20px / 1.75);
+        --starter-device-px: calc(1px / 1.75);
+    }
+}
+
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
+    :root {
+        --starter-topbar-height: calc(55px / 2);
+        --starter-editor-margin-left: calc(100px / 2);
+        --starter-editor-margin-right: calc(20px / 2);
+        --starter-device-px: calc(1px / 2);
+    }
+}
+
+@media (-webkit-min-device-pixel-ratio: 2.5), (min-resolution: 2.5dppx) {
+    :root {
+        --starter-topbar-height: calc(55px / 2.5);
+        --starter-editor-margin-left: calc(100px / 2.5);
+        --starter-editor-margin-right: calc(20px / 2.5);
+        --starter-device-px: calc(1px / 2.5);
+    }
+}
+
+@media (-webkit-min-device-pixel-ratio: 3), (min-resolution: 3dppx) {
+    :root {
+        --starter-topbar-height: calc(55px / 3);
+        --starter-editor-margin-left: calc(100px / 3);
+        --starter-editor-margin-right: calc(20px / 3);
+        --starter-device-px: calc(1px / 3);
+    }
+}
+
+/* 亮色 / 暗色底：统一面板与窗体背景（正文字色/字号由 cursor极简工具插件调节） */
+:root[data-theme-mode="light"] {
+    --b3-theme-background: #f8f8f8;
+    --b3-body-background: #f8f8f8;
+    /* 侧栏、文档标题、代码块、思维导图共用；改这一处即可。表头另设。 */
+    --starter-panel-background: #f9f8f7;
+    /* 左文档树、右大纲文字；比正文更浅，改这一处即可 */
+    --starter-side-text: #7a7f85;
+    --b3-protyle-code-background: var(--starter-panel-background);
+    --b3-table-even-background: var(--starter-panel-background);
+}
+
+:root[data-theme-mode="dark"] {
+    --b3-theme-background: #202020;
+    --b3-body-background: #202020;
+    --starter-side-text: #9a9ea4;
+}
+
+/* 取消官方 body 径向渐变，底色跟当前模式的 --b3-theme-background */
+body {
+    background-color: var(--b3-theme-background);
+    background-image: none;
+}
+
+/*
+ * 正文左右留白只做下限，左右分开。
+ * 禁用自适应宽度时，官方边距更大就用官方的。
+ * 启用自适应宽度时，思源固定约 96px，会盖住更小的下限，所以直接用这里的左右下限。
+ * 150% 下左侧约 66.67 CSS px、右侧约 13.33 CSS px，屏上约 100 / 20 设备像素。
+ */
+.protyle-content[data-padding-mode="responsive"] > .protyle-wysiwyg,
+.protyle-content[data-padding-mode="responsive"] > .sy__backlink--bottom {
+    padding-left: max(var(--b3-protyle-padding-left), var(--starter-editor-margin-left));
+    padding-right: max(var(--b3-protyle-padding-right), var(--starter-editor-margin-right));
+}
+
+.protyle-content[data-padding-mode="responsive"][data-fullwidth] > .protyle-wysiwyg,
+.protyle-content[data-padding-mode="responsive"][data-fullwidth] > .sy__backlink--bottom {
+    padding-left: var(--starter-editor-margin-left);
+    padding-right: var(--starter-editor-margin-right);
+}
+
+.protyle-content[data-padding-mode="responsive"] > .protyle-top .protyle-title,
+.protyle-content[data-padding-mode="responsive"] > .protyle-top .protyle-background__ia,
+.protyle-content[data-padding-mode="responsive"] > .protyle-top .protyle-db-attr {
+    margin-left: max(var(--b3-protyle-padding-left), var(--starter-editor-margin-left));
+    margin-right: max(var(--b3-protyle-padding-right), var(--starter-editor-margin-right));
+}
+
+.protyle-content[data-padding-mode="responsive"][data-fullwidth] > .protyle-top .protyle-title,
+.protyle-content[data-padding-mode="responsive"][data-fullwidth] > .protyle-top .protyle-background__ia,
+.protyle-content[data-padding-mode="responsive"][data-fullwidth] > .protyle-top .protyle-db-attr {
+    margin-left: var(--starter-editor-margin-left);
+    margin-right: var(--starter-editor-margin-right);
+}
+
+/*
+ * 禁用自适应宽度时，思源在编辑区窄到 952px 后仍把左右留白卡在约 96px，
+ * 正文先被挤窄，留白要再窄一截才降下来。这里在正文一开始变窄时，右侧就落到 20 设备像素。
+ */
+@container protyle-padding (width <= 952px) {
+    .protyle-content[data-padding-mode="responsive"]:not([data-fullwidth]) > .protyle-wysiwyg,
+    .protyle-content[data-padding-mode="responsive"]:not([data-fullwidth]) > .sy__backlink--bottom {
+        padding-right: var(--starter-editor-margin-right);
+    }
+
+    .protyle-content[data-padding-mode="responsive"]:not([data-fullwidth]) > .protyle-top .protyle-title,
+    .protyle-content[data-padding-mode="responsive"]:not([data-fullwidth]) > .protyle-top .protyle-background__ia,
+    .protyle-content[data-padding-mode="responsive"]:not([data-fullwidth]) > .protyle-top .protyle-db-attr {
+        margin-right: var(--starter-editor-margin-right);
+    }
+}
+
+/* =========================================================
+ * ① 顶栏
+ * 隐藏顶栏时勿给 #toolbar 设 z-index，否则挡住文档 Tab。
+ * 横线全宽；竖线从横线起向下（不贯穿 Tab 区）。
+ * 高度一律 --starter-topbar-height（默认 55 设备像素 / dpr）。
+ * 关闭「自适应标题栏高度」时插件给 html 加 starter-default-topbar，改成官方约 42px。
+ * ========================================================= */
+
+html.starter-default-topbar {
+    --starter-topbar-height: 42px;
+}
+
+/* Windows 原生按钮使用思源的高度变量，并随当前标题栏一起缩放。 */
+html.window-controls-overlay:has(body.body--toolbar-hide #toolbar) {
+    --b3-ui-panel-height: var(--starter-topbar-height);
+}
+
+html.window-controls-overlay:has(body:not(.body--toolbar-hide) #toolbar) {
+    --b3-ui-toolbar-height: 28px;
+}
+
+body.body--toolbar-hide #toolbar.toolbar {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--starter-topbar-height);
+    min-height: var(--starter-topbar-height);
+    max-height: var(--starter-topbar-height);
+    line-height: var(--starter-topbar-height);
+    position: absolute;
+    z-index: auto;
+    border-bottom: none;
+    overflow: hidden;
+}
+
+body.body--toolbar-hide #toolbar {
+    pointer-events: none;
+}
+
+body.body--toolbar-hide #toolbar > :not(#drag) {
+    pointer-events: auto;
+}
+
+body.body--toolbar-hide #toolbar #drag {
+    height: var(--starter-topbar-height);
+    pointer-events: none;
+}
+
+body.body--toolbar-hide #toolbar #drag::before,
+body.body--toolbar-hide #toolbar #drag::after {
+    height: var(--starter-topbar-height);
+    pointer-events: auto;
+}
+
+/* 普通工具：保持官方小按钮，在标题栏行里垂直居中，不跟 Tab 抢满高 */
+body.body--toolbar-hide #toolbar > .toolbar__item:not(.toolbar__item--win):not(.toolbar__item--close) {
+    align-self: center;
+}
+
+/* 窗口最小/最大/关闭：铺满标题栏高度，用 flex 居中图标（避免固定 padding 在缩放后偏位） */
+body.body--toolbar-hide #toolbar #windowControls {
+    height: var(--starter-topbar-height);
+    align-self: stretch;
+    display: flex;
+    align-items: stretch;
+}
+
+body.body--toolbar-hide .toolbar__item--win,
+body.body--toolbar-hide .toolbar__item--close,
+body.body--window .toolbar__window .toolbar__item {
+    box-sizing: border-box;
+    height: var(--starter-topbar-height) !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    align-self: stretch;
+}
+
+body.body--toolbar-hide .layout-tab-bar .item {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+/* 文档 Tab：底边对齐窗口那条全宽分隔线，不再用页签自己盖住线条 */
+#layouts .layout__center .layout-tab-bar {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    height: var(--starter-topbar-height);
+    min-height: var(--starter-topbar-height);
+    max-height: var(--starter-topbar-height);
+    background-color: var(--b3-theme-background);
+    background-image: none;
+}
+
+:root[data-theme-mode="light"] #layouts .layout__center .layout-tab-bar,
+:root[data-theme-mode="light"] #toolbar.toolbar {
+    background-color: var(--starter-panel-background);
+}
+
+/* 文档 Tab 条只占标签宽度，剩余给只读条，好让 + 与下拉之间的空白用来拖窗口 */
+#layouts .layout__center .layout-tab-bar:not(.layout-tab-bar--readonly) {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-left: 0;
+}
+
+/* 标签滚动时，两端的短线留在可见区域边缘。 */
+#layouts .layout__center .layout-tab-bar:not(.layout-tab-bar--readonly):has(> .item:not(.item--readonly, .fn__none)) {
+    padding-inline: 0;
+    border-inline: 1px solid var(--b3-border-color);
+    border-image: linear-gradient(transparent 25%, var(--b3-border-color) 25% 75%, transparent 75%) 1;
+}
+
+#layouts .layout__center .layout-tab-bar:not(.layout-tab-bar--readonly):has(> .item:not(.item--readonly, .fn__none)) + .layout-tab-bar--readonly {
+    margin-inline-start: 0;
+}
+
+#layouts .layout__center .layout-tab-bar--readonly {
+    flex: 1 1 auto;
+    min-width: 71px;
+    display: flex;
+    align-items: center;
+}
+
+#layouts .layout__center .layout-tab-bar--readonly .item--readonly {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    height: var(--starter-topbar-height);
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+#layouts .layout__center .layout-tab-bar--readonly .item--readonly:only-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#layouts .layout__center .layout-tab-bar--readonly > .fn__flex-1,
+#layouts .layout__center .layout-tab-bar--readonly .item--readonly > .fn__flex-1 {
+    flex: 1 1 auto;
+    min-width: 24px;
+    align-self: stretch;
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
+#layouts .layout__center .layout-tab-bar--readonly .block__icon[data-type="new"],
+#layouts .layout__center .layout-tab-bar--readonly .block__icon[data-type="more"] {
+    flex-shrink: 0;
+    align-self: center;
+    margin-top: 0;
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+html.starter-hide-tab-new #layouts .layout__center .layout-tab-bar--readonly .block__icon[data-type="new"],
+html.starter-hide-tab-more #layouts .layout__center .layout-tab-bar--readonly .block__icon[data-type="more"] {
+    display: none !important;
+}
+
+html.starter-hide-tab-new.starter-hide-tab-more #layouts .layout__center .layout-tab-bar--readonly {
+    min-width: 24px;
+}
+
+#layouts .layout__center .layout-tab-bar .item:not(.item--readonly) {
+    box-sizing: border-box;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none;
+    font-style: normal !important;
+    background-color: transparent;
+    justify-content: flex-start;
+    padding: 0 6px 0 8px;
+    width: max-content;
+    min-width: 0;
+    max-width: 184px;
+    flex: 0 0 auto;
+    min-height: var(--starter-topbar-height);
+    height: var(--starter-topbar-height);
+    max-height: var(--starter-topbar-height);
+    line-height: var(--starter-topbar-height);
+}
+
+/* 相邻的未选中标签之间画短线，选中标签的边缘由底色区分。 */
+#layouts .layout__center .layout-tab-bar:not(.layout-tab-bar--readonly) >
+.item:not(.item--focus, .item--readonly, .fn__none):has(+ .item:not(.item--focus, .item--readonly, .fn__none))::after {
+    content: "";
+    position: absolute;
+    inset-block: 25%;
+    inset-inline-end: 0;
+    border-inline-end: 1px solid var(--b3-border-color);
+    pointer-events: none;
+}
+
+#layouts .layout__center .layout-tab-bar .item:not(.item--readonly) .item__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    mask-image: none;
+}
+
+#layouts .layout__center .layout-tab-bar .item:not(.item--readonly) .item__close {
+    margin-left: auto;
+    flex: 0 0 auto;
+    padding-right: 2px;
+}
+
+#layouts .layout__center .layout-tab-bar .item__text {
+    font-style: normal !important;
+    color: var(--b3-theme-on-surface);
+}
+
+#layouts .layout__center .layout-tab-bar .item--focus:not(.item--readonly) {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+:root[data-theme-mode="light"] #layouts .layout__center .layout-tab-bar .item:not(.item--readonly) {
+    background-color: var(--starter-panel-background);
+}
+
+:root[data-theme-mode="light"] #layouts .layout__center .layout-tab-bar .item--focus:not(.item--readonly) {
+    background-color: #ffffff;
+}
+
+#layouts .layout__center .layout-tab-bar .item--focus .item__text {
+    color: var(--b3-theme-on-background);
+}
+
+:root[data-theme-mode="dark"] #layouts .layout__center .layout-tab-bar .item--focus:not(.item--readonly) {
+    background-color: #191919;
+}
+
+#layouts .layout-tab-bar .item:hover:not(.item--focus):not(.item--readonly) {
+    background-color: var(--b3-list-hover);
+    box-shadow: none;
+}
+
+#layouts .layout-tab-bar--readonly .item--readonly {
+    margin: 0;
+    border: none;
+    background-color: transparent;
+}
+
+#layouts .layout-tab-bar--readonly .item--readonly:hover {
+    background-color: transparent;
+}
+
+#layouts .layout-tab-bar {
+    border-bottom-color: transparent;
+}
+
+#layouts [data-type="wnd"] > .layout-tab-container {
+    border-top: none;
+}
+
+/* 全宽横线：颜色复用 daylight --b3-border-color */
+body.body--toolbar-hide::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(var(--starter-topbar-height) - 1px);
+    height: 1px;
+    background-color: var(--b3-border-color);
+    z-index: 10;
+    pointer-events: none;
+}
+
+/* =========================================================
+ * ② / ④ 与顶栏对齐
+ * ========================================================= */
+
+body.body--toolbar-hide #dockRight:not(.starter-dock--sidebar-top),
+body.body--toolbar-hide #dockLeft:not(.starter-dock--sidebar-top) {
+    height: calc(100% - var(--starter-topbar-height)) !important;
+    margin-top: var(--starter-topbar-height) !important;
+}
+
+body.body--toolbar-hide .layout__dockl:not(.layout--float),
+body.body--toolbar-hide .layout__dockr:not(.layout--float) {
+    margin-top: var(--starter-topbar-height) !important;
+}
+
+/* =========================================================
+ * 左/右 dock → 对应侧栏底部横向条
+ * DOM：插件将 #dockLeft/#dockRight 插入侧栏首子节点，这里用 order 沉到底部
+ * ========================================================= */
+
+.layout__dockl.starter-dock-panel--with-top,
+.layout__dockr.starter-dock-panel--with-top {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* 在融合顶栏模式下，思源对原生竖栏设置了接近整窗的高度。 */
+#layouts .starter-dock-panel--with-top > .starter-dock--sidebar-top:is(#dockLeft, #dockRight) {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    flex-shrink: 0;
+    width: 100%;
+    height: var(--starter-topbar-height);
+    min-height: var(--starter-topbar-height);
+    margin: auto 0 0;
+    padding: 0 4px;
+    box-sizing: border-box;
+    overflow: hidden;
+    order: 1;
+    border: none;
+    background-color: var(--b3-theme-background);
+}
+
+:root[data-theme-mode="light"] .layout__dockl.starter-dock-panel--with-top > #dockLeft.starter-dock--sidebar-top {
+    background-color: var(--starter-panel-background);
+}
+
+:root[data-theme-mode="light"] .layout__dockr.starter-dock-panel--with-top > #dockRight.starter-dock--sidebar-top {
+    background-color: #ffffff;
+}
+
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__items,
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__items {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__item,
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__item {
+    margin: 2px;
+    padding: 4px;
+}
+
+/* daylight 近白 / midnight 近透明的 toolbar-hover 在侧栏顶条上对比不足，统一用 list-hover */
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__item:hover:not(.dock__item--activefocus),
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__item--active,
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__item:hover:not(.dock__item--activefocus),
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__item--active {
+    background-color: var(--b3-list-hover);
+}
+
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__item--space,
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__item--space {
+    display: none;
+}
+
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__split,
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__split {
+    width: 12px;
+    height: var(--starter-topbar-height);
+    flex-shrink: 0;
+}
+
+.layout__dockl > #dockLeft.starter-dock--sidebar-top .dock__split::after,
+.layout__dockr > #dockRight.starter-dock--sidebar-top .dock__split::after {
+    width: 1px;
+    height: 14px;
+    background: var(--b3-theme-on-surface-lighter);
+}
+
+/* =========================================================
+ * 顶栏：左右侧栏显隐按钮
+ * 左：#barWorkspace（思源标题）后；右：#windowControls（最小化）前
+ * ========================================================= */
+
+#starterToggleLeft,
+#starterToggleRight,
+#starterDonateHeart {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+#starterDonateHeart svg.ft__pink {
+    color: #e85d75;
+}
+
+/* =========================================================
+ * ②③④：直角贴合（圆角/阴影只动布局面板，不动 daylight 全局圆角变量）
+ * ========================================================= */
+
+.layout__center,
+.layout__dockl,
+.layout__dockr,
+.layout__dockb {
+    border-radius: 0;
+}
+
+/* 中栏：藏起官方块级面包屑，文档路径条吃掉剩余宽度，右侧按钮贴右 */
+#layouts .layout__center .protyle-breadcrumb {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    overflow: hidden;
+}
+
+#layouts .layout__center .protyle-breadcrumb > .protyle-breadcrumb__bar:not(.starter-doc-path) {
+    display: none !important;
+}
+
+#layouts .layout__center .protyle-breadcrumb > .protyle-breadcrumb__space {
+    flex: 0 0 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden;
+}
+
+/* 隐藏系统的锁定编辑按钮，兼容面包屑操作按钮的两种结构 */
+#layouts .layout__center .protyle-breadcrumb > .block__icon[data-type="readonly"],
+#layouts .layout__center .protyle-breadcrumb > .protyle-breadcrumb__actions > .block__icon[data-type="readonly"] {
+    display: none !important;
+}
+
+#layouts .layout__center .starter-doc-path {
+    display: flex;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    align-self: stretch;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 400;
+    color: var(--starter-side-text);
+}
+
+#layouts .layout__center .starter-doc-path span {
+    max-width: none;
+}
+
+#layouts .layout__center .starter-doc-path__item {
+    flex: 0 0 auto;
+    min-width: auto;
+    overflow: visible;
+    white-space: nowrap;
+    cursor: pointer;
+    border-radius: var(--b3-border-radius-s);
+    padding: 2px 6px;
+    font-weight: 400;
+    color: var(--starter-side-text);
+}
+
+#layouts .layout__center .starter-doc-path__item--keep {
+    flex: 0 0 auto;
+}
+
+#layouts .layout__center .starter-doc-path__item--mid {
+    flex: 0 0 auto;
+}
+
+#layouts .layout__center .starter-doc-path--tight .starter-doc-path__item--last {
+    flex: 1 1 auto;
+    min-width: 4em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#layouts .layout__center .starter-doc-path__item:hover {
+    background-color: var(--b3-list-hover);
+}
+
+#layouts .layout__center .starter-doc-path__sep {
+    flex: 0 0 auto;
+    padding: 0 2px;
+    color: var(--starter-side-text);
+    user-select: none;
+}
+
+/* 面包屑：收藏五角星在右侧工具栏最左（定位按钮左侧）；尺寸跟其它 block__icon */
+#layouts .layout__center .protyle-breadcrumb > .starter-fav-btn {
+    flex-shrink: 0;
+}
+
+#layouts .layout__center .protyle-breadcrumb > .starter-fav-btn svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+#layouts .layout__center .protyle-breadcrumb > .starter-fav-btn--on {
+    color: #f6c050;
+}
+
+#layouts .layout__center .protyle-breadcrumb > .starter-fav-btn--on svg {
+    fill: #f6c050;
+    stroke: #f6c050;
+}
+
+/* 正文文字用 Notion #2c2c2b；侧栏、页签仍走各自的字色 */
+:root[data-theme-mode="light"] .protyle-wysiwyg,
+:root[data-theme-mode="light"] .protyle-title,
+:root[data-theme-mode="light"] .b3-typography {
+    color: #2c2c2b;
+}
+
+/* 正文、面包屑、文档标题与标题上方留白用白；侧栏用暖灰 */
+:root[data-theme-mode="light"] .layout__center .protyle,
+:root[data-theme-mode="light"] .layout__center .protyle-breadcrumb,
+:root[data-theme-mode="light"] .layout__center .protyle-title,
+:root[data-theme-mode="light"] .layout__center .protyle-background {
+    background-color: #ffffff;
+}
+
+:root[data-theme-mode="light"] .layout__dockl {
+    --b3-theme-background: var(--starter-panel-background);
+    background-color: var(--starter-panel-background);
+}
+
+:root[data-theme-mode="light"] .layout__dockl .sy__file,
+:root[data-theme-mode="light"] .layout__dockl .block__icons,
+:root[data-theme-mode="light"] .protyle-wysiwyg [data-subtype="mindmap"],
+:root[data-theme-mode="light"] .protyle-wysiwyg [data-subtype="mindmap"] svg,
+:root[data-theme-mode="light"] .protyle-wysiwyg .mindmap-view,
+:root[data-theme-mode="light"] .mindmap-view__content {
+    background-color: var(--starter-panel-background);
+}
+
+:root[data-theme-mode="light"] .protyle-wysiwyg [data-type="NodeTable"] thead th,
+:root[data-theme-mode="light"] .protyle-wysiwyg [data-type="NodeTable"] thead td,
+:root[data-theme-mode="light"] .b3-typography table thead th,
+:root[data-theme-mode="light"] .b3-typography table thead td {
+    background-color: #f7f6f3;
+}
+
+:root[data-theme-mode="light"] .layout__dockr {
+    --b3-theme-background: #ffffff;
+    background-color: #ffffff;
+}
+
+:root[data-theme-mode="light"] .layout__dockr .sy__outline,
+:root[data-theme-mode="light"] .layout__dockr .block__icons {
+    background-color: #ffffff;
+}
+
+:root[data-theme-mode="dark"] .layout__center .protyle,
+:root[data-theme-mode="dark"] .layout__center .protyle-breadcrumb,
+:root[data-theme-mode="dark"] .layout__center .layout-tab-container {
+    background-color: #191919;
+}
+
+:root[data-theme-mode="dark"] .layout__dockr {
+    --b3-theme-background: #191919;
+    background-color: #191919;
+}
+
+:root[data-theme-mode="dark"] .layout__dockr .sy__outline,
+:root[data-theme-mode="dark"] .layout__dockr .sy__outline .block__icons {
+    background-color: #191919;
+}
+
+/* 侧栏标题（文档、大纲）不加粗。
+ * 标题后工具条由 .file-tree .block__icon { display:none } 控制，悬停整栏才显示。 */
+.layout__dockl .block__logo,
+.layout__dockr .block__logo {
+    font-weight: 400;
+}
+
+.sy__file.file-tree > .block__icons > .block__icon:not([disabled]):not(.fn__none),
+.sy__outline.file-tree > .block__icons > .block__icon:not([disabled]):not(.fn__none) {
+    opacity: 1 !important;
+    display: flex !important;
+}
+
+.sy__file.file-tree > .block__icons > .fn__space:not(.fn__none),
+.sy__outline.file-tree > .block__icons > .fn__space:not(.fn__none) {
+    display: block !important;
+}
+
+/* 大纲：不显示文档名与 H1/H2 标记，一级标题略加重 */
+.sy__outline > .b3-list-item,
+.sy__outline .b3-list-item[data-type="NodeDocument"] {
+    display: none !important;
+}
+
+.sy__outline .b3-list-item .b3-list-item__graphic {
+    display: none !important;
+}
+
+.sy__outline .b3-list-item[data-subtype="h1"] .b3-list-item__text {
+    font-weight: 600;
+}
+
+/*
+ * 标题：文字靠下、上方色块留白；块标按内容盒顶对齐。
+ * 勿用 ::after（官方悬浮/选中高亮 .protyle-wysiwyg--hl::after 要用）。
+ * 未折叠时用 ::before 向上铺背景；折叠时官方 ::before 画圆点，故排除 [fold="1"]。
+ */
+.protyle-wysiwyg [data-type="NodeHeading"],
+.protyle-wysiwyg [data-node-id].h1,
+.protyle-wysiwyg [data-node-id].h2,
+.protyle-wysiwyg [data-node-id].h3,
+.protyle-wysiwyg [data-node-id].h4,
+.protyle-wysiwyg [data-node-id].h5,
+.protyle-wysiwyg [data-node-id].h6 {
+    --starter-heading-space-top: 0.75em;
+    position: relative;
+    line-height: 1.45 !important;
+    padding-top: 0.2em !important;
+    padding-bottom: 0.35em !important;
+    margin-top: var(--starter-heading-space-top) !important;
+}
+
+.protyle-wysiwyg [data-type="NodeHeading"]:not([fold="1"])::before,
+.protyle-wysiwyg [data-node-id].h1:not([fold="1"])::before,
+.protyle-wysiwyg [data-node-id].h2:not([fold="1"])::before,
+.protyle-wysiwyg [data-node-id].h3:not([fold="1"])::before,
+.protyle-wysiwyg [data-node-id].h4:not([fold="1"])::before,
+.protyle-wysiwyg [data-node-id].h5:not([fold="1"])::before,
+.protyle-wysiwyg [data-node-id].h6:not([fold="1"])::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(-1 * var(--starter-heading-space-top));
+    height: var(--starter-heading-space-top);
+    background: inherit;
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    pointer-events: none;
+}
+
+/* 悬浮/选中高亮盖住上方延展区 */
+.protyle-wysiwyg [data-type="NodeHeading"].protyle-wysiwyg--hl::after,
+.protyle-wysiwyg [data-type="NodeHeading"].protyle-wysiwyg--select::after {
+    top: calc(-1 * var(--starter-heading-space-top));
+    height: calc(100% + var(--starter-heading-space-top));
+}
+
+.protyle-wysiwyg [data-type="NodeHeading"] > [spellcheck],
+.protyle-wysiwyg [data-node-id].h1 > [spellcheck],
+.protyle-wysiwyg [data-node-id].h2 > [spellcheck],
+.protyle-wysiwyg [data-node-id].h3 > [spellcheck],
+.protyle-wysiwyg [data-node-id].h4 > [spellcheck],
+.protyle-wysiwyg [data-node-id].h5 > [spellcheck],
+.protyle-wysiwyg [data-node-id].h6 > [spellcheck] {
+    line-height: 1.45 !important;
+    min-height: 1.45em !important;
+}
+
+.b3-typography :is(h1, h2, h3, h4, h5, h6) {
+    line-height: 1.45;
+    padding-top: 0.2em;
+    padding-bottom: 0.35em;
+    margin-top: 0.75em;
+}
+
+.protyle-wysiwyg [data-node-id].li {
+    min-height: calc(1.35em + 4px);
+}
+
+.protyle-wysiwyg [data-node-id].li > .protyle-action {
+    height: calc(1.35em + 4px);
+    line-height: calc(1.35em + 4px);
+}
+
+.protyle-wysiwyg [data-node-id].li::before {
+    top: calc(1.35em + 8px);
+    height: calc(100% - 1.35em - 8px);
+}
+
+.protyle-wysiwyg [data-node-id].li > [data-node-id].p {
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 1.35;
+}
+
+.protyle-wysiwyg [data-node-id].li > [data-node-id] > [spellcheck] {
+    min-height: 1.35em;
+    line-height: 1.35;
+}
+
+.protyle-wysiwyg .code-block .hljs,
+.b3-typography .code-block .hljs,
+.protyle-wysiwyg [data-type="NodeCodeBlock"] .hljs {
+    /* 官方字号 85%。这里 80%。
+     * 行高不要写在 .hljs 上，必须 inherit。改这个百分比时，下面 .code-block 的 0.8 要一起改。 */
+    font-size: 80%;
+    line-height: inherit;
+    /* 官方约 2em 1em 1.6em；四周各加一点，上边仍留给语言栏 */
+    padding: 2.4em 1.45em 2.05em !important;
+    border-radius: var(--b3-border-radius);
+    background-color: var(--b3-protyle-code-background);
+}
+
+/* 外圈 padding 留给选中高亮（::after 铺满 padding 盒）。
+ * 块本身不铺底色，圆角只画在 .hljs 上；content-box 裁剪会把圆角切成直角。
+ * 语言栏官方 top/left/right: 4px，选择器带 :not(pre)，这里必须同样写上才会挪进底色。
+ * 官方还有 margin-top: -4px，会把 “language” 再顶出圆角底。 */
+.protyle-wysiwyg .code-block:not(pre),
+.b3-typography .code-block:not(pre) {
+    /* 与文本块 [data-node-id] 的 padding: 4px 一致 */
+    --starter-code-outer-pad: 4px;
+    padding: var(--starter-code-outer-pad);
+    background-color: transparent;
+    /* 行号对齐：只改这一行的两个数，并让上面 .hljs 的 font-size 与 0.8 一致。
+     *
+     * 思源渲染行号时，在 .code-block 上写死行高：编辑器字号 × 1.625 × 0.85，再取整成像素。
+     * 行号在 .hljs 里面，字号还要再乘官方的 85%。空行号没有自己的高度，靠继承这一像素。
+     * 代码是一整段往下排；行号是一行一个盒子。两边必须共用同一个整数像素，才会一直对齐。
+     *
+     * 曾经错位的写法：
+     * - .hljs 上写 1.6、1.75 这种不带单位的行高。倍数会按行号更小的字号再乘一次，越往下越偏。
+     * - .hljs 上写 1.6em。算出来常有小数（16px 编辑器时是 20.48px）。代码能落在小数像素上，
+     *   每个行号盒子却单独取整，误差累加，大约第 58 行就错开一行。
+     * - 给 .protyle-linenumber__rows 的 span 写 height。自动换行时思源按每行实测高度写
+     *   style="height"，强制高度会把折行接到错误的行号上。
+     *
+     * 现在的做法：行高只写在 .code-block 上，!important 盖过脚本；round(..., 1px) 收成整数像素。
+     * .hljs 只改字号，line-height: inherit，代码和行号共用这一个整数。
+     *
+     * 以后改字号或行高，公式是 round(calc(行高倍数 * 字号比例em), 1px)：
+     * 字号 75%、行高 1.5 就写成 round(calc(1.5 * 0.75em), 1px)，同时 .hljs { font-size: 75% }。
+     * 不要在 .hljs、行号容器或行号 span 上再写 line-height 或 height。 */
+    line-height: round(calc(1.6 * 0.8em), 1px) !important;
+}
+
+.protyle-wysiwyg .code-block:not(pre) > .protyle-action,
+.b3-typography .code-block:not(pre) > .protyle-action {
+    top: var(--starter-code-outer-pad);
+    left: var(--starter-code-outer-pad);
+    right: var(--starter-code-outer-pad);
+}
+
+.protyle-wysiwyg .code-block:not(pre) > .protyle-action .protyle-action__language,
+.b3-typography .code-block:not(pre) > .protyle-action .protyle-action__language {
+    margin-top: 0;
+}
+
+.protyle-wysiwyg [data-node-id].table,
+.protyle-wysiwyg [data-node-id].table table,
+.b3-typography table {
+    font-size: 0.95em;
+}
+
+/* 表格块本身上下留白，不改单元格，也不改表格宽度。
+ * 列拖拽高亮官方 top:4px，要跟上边距，否则高亮条会错位。 */
+.protyle-wysiwyg [data-node-id].table,
+.protyle-wysiwyg [data-type="NodeTable"],
+.b3-typography .table {
+    --starter-table-pad-top: 14px;
+    padding-top: var(--starter-table-pad-top) !important;
+    padding-bottom: 14px !important;
+}
+
+.protyle-wysiwyg [data-node-id].table .protyle-action__table {
+    top: var(--starter-table-pad-top);
+}
+
+.protyle-wysiwyg[contenteditable="true"] [data-node-id].table {
+    padding-right: 30px !important;
+    padding-bottom: 36px !important;
+}
+
+.protyle-wysiwyg [data-node-id].table th,
+.protyle-wysiwyg [data-node-id].table td,
+.protyle-wysiwyg [data-type="NodeTable"] th,
+.protyle-wysiwyg [data-type="NodeTable"] td,
+.b3-typography table th,
+.b3-typography table td,
+.protyle-wysiwyg [data-node-id].table th [spellcheck],
+.protyle-wysiwyg [data-node-id].table td [spellcheck],
+.protyle-wysiwyg [data-type="NodeTable"] th [spellcheck],
+.protyle-wysiwyg [data-type="NodeTable"] td [spellcheck] {
+    line-height: 2 !important;
+}
+
+.sy__file .b3-list-item__text,
+.sy__outline .b3-list-item__text,
+.layout__dockr .b3-list-item__text {
+    color: var(--starter-side-text);
+}
+
+/* 文件树隐藏笔记本：文档作为第一级；按嵌套层立刻减一层缩进，避免展开后闪一下 */
+html.starter-hide-notebook .sy__file li[data-type="navigation-root"] {
+    display: none !important;
+}
+
+html.starter-hide-notebook .sy__file > ul.b3-list.fn__flex-column {
+    display: none !important;
+}
+
+/* 每级 8px。#layouts 压过插件里隐藏笔记本时注入的旧缩进 */
+#layouts .sy__file ul[data-url] > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 26px !important;
+    --file-action-offset: 28px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 8px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 34px !important;
+    --file-action-offset: 36px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 16px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 42px !important;
+    --file-action-offset: 44px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 24px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 50px !important;
+    --file-action-offset: 52px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 32px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 58px !important;
+    --file-action-offset: 60px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 40px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > ul > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 66px !important;
+    --file-action-offset: 68px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > ul > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 48px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > ul > ul > ul > li[data-type="navigation-file"] {
+    --file-toggle-width: 74px !important;
+    --file-action-offset: 76px !important;
+}
+
+#layouts .sy__file ul[data-url] > ul > ul > ul > ul > ul > ul > ul > li[data-type="navigation-file"] > .b3-list-item__toggle {
+    padding-left: 56px !important;
+}
+
+/* 文件树：收藏 / 最近打开与官方树同一滚动区 */
+#layouts .sy__file {
+    overflow: hidden;
+}
+
+#layouts .sy__file > .starter-file-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+#layouts .sy__file > .starter-file-scroll > .fn__flex-1 {
+    flex: 0 0 auto;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+}
+
+#layouts .sy__file .starter-recent-docs,
+#layouts .sy__file .starter-fav-docs {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    max-height: none;
+    padding-bottom: 10px;
+}
+
+#layouts .sy__file .starter-recent-docs__head,
+#layouts .sy__file .starter-fav-docs__head {
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+#layouts .sy__file .starter-recent-docs__head .b3-list-item__text,
+#layouts .sy__file .starter-fav-docs__head .b3-list-item__text {
+    color: var(--b3-theme-on-surface);
+    font-size: 12px;
+}
+
+#layouts .sy__file .starter-recent-docs__list,
+#layouts .sy__file .starter-fav-docs__list {
+    overflow: visible;
+}
+
+#layouts .sy__file .starter-recent-docs.starter-recent-docs--collapsed .starter-recent-docs__list,
+#layouts .sy__file .starter-fav-docs.starter-fav-docs--collapsed .starter-fav-docs__list {
+    display: none;
+}
+
+#layouts .sy__file .starter-recent-docs__item--current,
+#layouts .sy__file .starter-fav-docs__item--current {
+    background-color: var(--b3-list-hover);
+}
+
+#layouts .sy__file .starter-recent-docs__empty .b3-list-item__text,
+#layouts .sy__file .starter-fav-docs__more .b3-list-item__text {
+    color: var(--b3-theme-on-surface-light);
+}
+
+#layouts .sy__file [data-starter-recent-doc],
+#layouts .sy__file [data-starter-fav-doc],
+#layouts .sy__file .starter-fav-docs__more {
+    cursor: pointer;
+}
+
+#layouts .sy__file .starter-recent-docs .b3-list-item__icon svg,
+#layouts .sy__file .starter-fav-docs .b3-list-item__icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* 行内代码：字色与底色；不含代码块（代码块仍用 --starter-panel-background）。
+ * 官方字号 85%，这里再小一点。 */
+.b3-typography :not(pre) > code,
+.protyle-wysiwyg [data-node-id] span[data-type~="code"] {
+    color: #cf5148;
+    background-color: #f4f3f3;
+    font-size: 80%;
+}
+
+/* 点进表头时编辑层是 .protyle，正文规则会把它刷成白底。改回表头底色。 */
+:root[data-theme-mode="light"] .layout__center [data-type="NodeTable"]:not([custom-sy-table-header-row="false"]) thead .table__cell-editor.protyle {
+    background-color: #f7f6f3;
+}
+
+/* 块与块之间的上下间距在官方 2px 上再加 0.2em；列表项内部间距不动。
+ * 单元格编辑器里的临时段落不参与：官方 margin 为 0，套上这段会让点进格子时文字下跳。 */
+.protyle-wysiwyg [data-node-id]:not(.li):not(.li *):not(.h1):not(.h2):not(.h3):not(.h4):not(.h5):not(.h6):not(.table__cell-editor *):not(.table__cell-rich *),
+.b3-typography [data-node-id]:not(.li):not(.li *):not(.h1):not(.h2):not(.h3):not(.h4):not(.h5):not(.h6):not(.table__cell-editor *):not(.table__cell-rich *) {
+    margin-top: calc(2px + 0.2em);
+    margin-bottom: calc(2px + 0.2em);
+}
+
+/* 列表块外围上下留白；项与项之间保持现状 */
+.protyle-wysiwyg [data-node-id].list,
+.b3-typography .list {
+    padding-top: 0.4em;
+    padding-bottom: 0.4em;
+}
+
+/* 表格表头与正文同字重（官方 thead th 强制粗体，需压过） */
+.b3-typography table thead th,
+.protyle-wysiwyg table thead th,
+.protyle-wysiwyg [data-node-id] table thead th {
+    font-weight: 400 !important;
+}
+
+.b3-typography table thead th *:not(strong):not(b):not([data-type~="strong"]),
+.protyle-wysiwyg table thead th *:not(strong):not(b):not([data-type~="strong"]) {
+    font-weight: inherit !important;
+}
+
+/* 文档引用：未判定前只改正文色+加粗；图标/下划线由 #starterDocRefStyle 按 data-id 注入，禁止写 span.style */
+html.starter-custom-doc-ref .b3-typography span[data-type~="block-ref"][data-id]:not(.av__celltext):not([custom-fhelper-child-nav] *),
+html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id] span[data-type~="block-ref"][data-id]:not(.av__celltext):not([custom-fhelper-child-nav] *) {
+    font-weight: 700;
+    color: var(--b3-theme-on-background);
+    text-decoration: none;
+    border-bottom: none;
+    transition: none;
+}
+
+html.starter-custom-doc-ref .b3-typography [custom-fhelper-child-nav] span[data-type~="block-ref"][data-id],
+html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id][custom-fhelper-child-nav] span[data-type~="block-ref"][data-id] {
+    font-weight: inherit;
+    color: var(--b3-protyle-inline-blockref-color);
+    text-decoration: none;
+    border-bottom: none;
+    padding-left: 0;
+    padding-bottom: 0;
+    background-image: none;
+}
+
+html.starter-custom-doc-ref .b3-typography [custom-fhelper-child-nav] span[data-type~="block-ref"][data-id]::before,
+html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id][custom-fhelper-child-nav] span[data-type~="block-ref"][data-id]::before {
+    content: none !important;
+    display: none !important;
+    width: 0 !important;
+    background: none !important;
+    -webkit-mask: none !important;
+    mask: none !important;
+}
+
+body.body--toolbar-hide .layout__wnd--left .layout-tab-container,
+body.body--toolbar-hide .layout__wnd--right .layout-tab-container {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.layout--float.layout__dockl,
+.layout--float.layout__dockr,
+.layout--float.layout__dockb {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/*
+ * 分区竖/横线：恢复被官方 content:none + layout-space:0 吃掉的线。
+ * 颜色一律 var(--b3-border-color)（daylight）。
+ * 竖线宽度用 --starter-device-px：按系统缩放分成 1 个物理像素。
+ * CSS 读不到实时 devicePixelRatio，只能跟顶栏一样按 100/125/150/175/200/250/300% 分档。
+ * 自定义缩放（如 110%）会落在相邻一档上，厚度接近 1 物理像素，但不是正好。
+ */
+/* 命中区域向分隔线两侧延伸，负边距抵消占用的宽度。 */
+#layouts :is(.layout__dockl + .layout__resize--lr, .layout__resize--lr:has(+ .layout__dockr)) {
+    flex: 0 0 calc(10px + var(--starter-device-px));
+    width: calc(10px + var(--starter-device-px));
+    margin: 0 -5px;
+}
+
+#layouts :is(.layout__dockl + .layout__resize--lr, .layout__resize--lr:has(+ .layout__dockr))::after {
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+#layouts :is(.layout__dockl + .layout__resize--lr, .layout__resize--lr:has(+ .layout__dockr)):hover::after {
+    width: 2px;
+    background-color: var(--b3-theme-primary);
+}
+
+body.body--toolbar-hide #layouts :is(.layout__dockl + .layout__resize--lr, .layout__resize--lr:has(+ .layout__dockr)) {
+    clip-path: inset(var(--starter-topbar-height) 0 0);
+}
+
+.layout:not(.layout__center) > .layout__resize {
+    height: 1px;
+    margin: 0;
+}
+
+.layout__dockl + .layout__resize::after,
+.layout__center + .layout__resize::after,
+.layout:not(.layout__center) > .layout__resize::after {
+    content: "";
+    background-color: #ebeae8;
+}
+
+.layout__resize--lr::after {
+    width: var(--starter-device-px);
+    left: 0;
+    top: 0;
+    height: 100%;
+    background-color: #ebeae8;
+}
+
+body.body--toolbar-hide .layout__dockl + .layout__resize::after,
+body.body--toolbar-hide .layout__center + .layout__resize::after {
+    top: var(--starter-topbar-height);
+    height: calc(100% - var(--starter-topbar-height));
+}
+
+.layout__resize:not(.layout__resize--lr)::after {
+    height: 1px;
+    top: 0;
+    background-color: var(--b3-border-color);
+}
+
+/* =========================================================
+ * 显示顶栏：仅压矮 #toolbar，底线颜色仍用 daylight 边框色
+ * ========================================================= */
+
+body:not(.body--toolbar-hide) #toolbar.toolbar {
+    height: 28px;
+    line-height: 28px;
+    position: relative;
+    z-index: 5;
+    border-bottom: none;
+}
+
+body:not(.body--toolbar-hide) #toolbar.toolbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background-color: var(--b3-border-color);
+    z-index: 20;
+    pointer-events: none;
+}
+
+body:not(.body--toolbar-hide) #toolbar .toolbar__item--win,
+body:not(.body--toolbar-hide) #toolbar .toolbar__item--close {
+    height: 27px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}

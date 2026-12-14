@@ -1,3 +1,8 @@
 {
-  "plugins": []
+  "plugins": [
+    {
+      "name": "Neo-Plus",
+      "version": "1.8.8"
+    }
+  ]
 }
